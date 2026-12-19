@@ -1,0 +1,22 @@
+# Large or downloaded files (fetch with scripts/fetch_deps.sh)
+/models/stt/
+/models/tts/
+/models/vad/
+/third_party/
+/tools/
+/release/
+/ITantra_App/
+android/app/src/main/assets/stt/
+android/app/src/main/assets/vad/
+android/app/src/main/assets/tts/model.gguf
+
+# Build output
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+*.jks
+*.keystore
+.idea/
+*.apk

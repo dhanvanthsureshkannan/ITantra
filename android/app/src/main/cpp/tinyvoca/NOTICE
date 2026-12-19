@@ -1,0 +1,30 @@
+Tiny Voca Indic 30M
+
+tiny_voca/ is a modified copy of tiny-voca (https://github.com/n4ze3m/tiny-voca, commit of 2026-11-15),
+Copyright Muhammed Nazeem, licensed under the Apache License 2.0 (see LICENSE).
+
+Changes (2026-11 to 2026-12): a Devanagari phonemizer (text.py); a multilingual front end for 14 Indian languages
+(text_m22.py, m22_symbols.json, m22_english.json) with a language id on every phoneme; voices, speaking styles and
+languages as embeddings (config.py, model.py); a soft pitch limiter at inference; a per-bin synthesizer (perbin.py) in
+place of the cepstral source-filter synthesizer; a larger (29.5M) configuration. The text normaliser (indic_text/), the
+C++ engine (cpp/) and the web page (web/) were written for this project.
+
+The per-bin synthesizer and the way it was trained (an adversarial critic on frozen WavLM layers, a 5 ms window for
+the noise branch, a loss on large local errors) follow the design described in "No Network at Audio Rate: A
+1.75M-Parameter Harmonic-plus-Noise Decoder for Kokoro-82M" by Mike Chumba (nano-edge-tts,
+https://huggingface.co/drmhse/nano-edge-tts, November 2026). It was reimplemented from the paper; no code was copied.
+
+The model weights were trained on the Rasa dataset by AI4Bharat (https://huggingface.co/datasets/ai4bharat/Rasa),
+licensed under CC BY 4.0; the weights are released under CC BY 4.0. WavLM (microsoft/wavlm-base-plus) was used only
+during training, as a frozen part of the critic; it is not part of the released model. Phoneme alignments for training
+came from facebook/wav2vec2-lv-60-espeak-cv-ft; it is not part of the released model either.
+
+Third-party software used at run time (not included in this repository; installed by pip or downloaded by CMake):
+- eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), GPL-3.0, through espeakng-loader 0.2.4 (MIT) and
+  phonemizer 3.6.0 (GPL-3.0). The C++ program loads the eSpeak NG library at run time; it is not linked against it.
+  Anyone who distributes espeak-ng.dll / libespeak-ng.so and espeak-ng-data must follow the GPL-3.0 for them.
+- Epitran 1.36.0 (https://github.com/dmort27/epitran), MIT License: Marathi grapheme-to-phoneme rules. The C++ front
+  end contains a port of Epitran's mar-Deva rules.
+- indic-numtowords 1.1.0 (https://github.com/AI4Bharat/indic-numtowords), MIT License: number words.
+- ggml v0.29.0 (https://github.com/ggml-org/ggml), MIT License, downloaded by CMake.
+- cpp/third_party/httplib.h is cpp-httplib (https://github.com/yhirose/cpp-httplib), MIT License.
