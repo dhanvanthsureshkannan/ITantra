@@ -13,5 +13,5 @@ object TinyVocaNative {
     @JvmStatic external fun nativeSampleRate(handle: Long): Int
     @JvmStatic external fun nativeHasEspeak(handle: Long): Boolean
     @JvmStatic external fun nativeLastError(): String
-    @JvmStatic external fun nativeSynthesize(handle: Long, text: String, lang: String, style: String, speed: Float, seed: Long): FloatArray?
+    @JvmStatic external fun nativeSynthesize(handle: Long, text: String, lang: String, voice: String, style: String, speed: Float, seed: Long): FloatArray?
 }

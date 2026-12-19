@@ -26,12 +26,25 @@ class SttEngine(private val context: Context) {
     val loadError = MutableStateFlow<String?>(null)
     private val lock = Any()
 
-    /** Loads [lang] (blocking; call off the main thread). Releases the previous language first. */
+    /** The language of the loaded model (never English: English is understood by every model). */
+    val modelLang: Lang? get() = loadedLang
+
+    /**
+     * Makes sure speech in [lang] can be recognised. English needs no switch when any model is loaded (each Shruti
+     * model also understands English); otherwise the language's own model is loaded. Blocking.
+     */
+    fun ensureFor(lang: Lang) {
+        if (lang == Lang.EN && recognizer != null) return
+        load(lang)
+    }
+
+    /** Loads [lang]'s model (blocking; call off the main thread). Releases the previous language first. */
     fun load(lang: Lang): Unit = synchronized(lock) {
-        if (loadedLang == lang && recognizer != null) return
+        val model = Lang.fromCode(lang.sttCode) ?: Lang.HI
+        if (loadedLang == model && recognizer != null) return
         recognizer?.release(); recognizer = null; loadedLang = null; _ready.value = null
         try {
-            val dir = "stt/${lang.code}"
+            val dir = "stt/${model.code}"
             val config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                 modelConfig = OfflineModelConfig(
@@ -49,8 +62,8 @@ class SttEngine(private val context: Context) {
                 decodingMethod = "greedy_search",
             )
             recognizer = OfflineRecognizer(context.assets, config)
-            loadedLang = lang
-            _ready.value = lang
+            loadedLang = model
+            _ready.value = model
             loadError.value = null
         } catch (t: Throwable) {
             loadError.value = "Speech model for ${lang.english} failed to load: ${t.message}"
@@ -63,7 +76,7 @@ class SttEngine(private val context: Context) {
         val r = recognizer ?: return@synchronized ""
         val stream = r.createStream()
         try {
-            stream.acceptWaveform(samples, SAMPLE_RATE)
+            stream.acceptWaveform(normalise(samples), SAMPLE_RATE)
             r.decode(stream)
             cleanup(r.getResult(stream).text)
         } finally {
@@ -77,15 +90,24 @@ class SttEngine(private val context: Context) {
             sileroVadModelConfig = SileroVadModelConfig(
                 model = "vad/silero_vad.onnx",
                 threshold = 0.5f,
-                minSilenceDuration = 0.45f,   // a pause this long ends a sentence
+                minSilenceDuration = 0.7f,    // a pause this long ends a sentence (shorter pauses keep context)
                 minSpeechDuration = 0.25f,
                 windowSize = VAD_WINDOW,
-                maxSpeechDuration = 12.0f,     // long talk is cut into pieces of at most 12 s
+                maxSpeechDuration = 14.0f,     // long talk is cut into pieces of at most 14 s
             ),
             sampleRate = SAMPLE_RATE,
             numThreads = 1,
         ),
     )
+
+    /** Quiet phones: lift the level so the loudest peak reaches ~0.5 (at most 8x); loud audio is left as it is. */
+    private fun normalise(x: FloatArray): FloatArray {
+        var peak = 0f
+        for (v in x) { val a = kotlin.math.abs(v); if (a > peak) peak = a }
+        if (peak <= 1e-4f || peak >= 0.25f) return x
+        val g = minOf(8f, 0.5f / peak)
+        return FloatArray(x.size) { x[it] * g }
+    }
 
     private fun cleanup(t: String): String {
         val s = t.replace(Regex("\\s+"), " ").trim()

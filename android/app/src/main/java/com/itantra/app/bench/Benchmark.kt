@@ -29,6 +29,9 @@ data class LangResult(
     val utf8Bytes: Int,
     val packedBytes: Int,
     val packetBytes: Int,
+    /** What language detection heard in the TTS audio ("ta 0.96"), or "" when it is not loaded. */
+    val detected: String = "",
+    val detectedOk: Boolean = true,
 )
 
 data class DeviceResult(val apkMb: Double, val peakPssMb: Double, val idleCpuPct: Double?, val idleCpuOneCorePct: Double?, val cores: Int)
@@ -40,7 +43,8 @@ data class DeviceResult(val apkMb: Double, val peakPssMb: Double, val idleCpuPct
  *    (CER / WER; lower is better). A read-aloud test measures STT WER on a real voice.
  *  - Peak RAM (PSS), APK size, idle CPU while connected/listening but not talking, bytes on the wire.
  */
-class Benchmark(private val context: Context, private val stt: SttEngine, private val tts: TtsEngine) {
+class Benchmark(private val context: Context, private val stt: SttEngine, private val tts: TtsEngine,
+                private val lid: com.itantra.app.speech.LidEngine? = null) {
     @Volatile private var peakPssKb = 0L
 
     fun apkMb(): Double = File(context.applicationInfo.sourceDir).length() / 1_048_576.0
@@ -57,6 +61,7 @@ class Benchmark(private val context: Context, private val stt: SttEngine, privat
         val t1 = SystemClock.elapsedRealtimeNanos()
         val heard = if (pcm16k.isNotEmpty()) stt.transcribe(pcm16k) else ""
         val sttSec = (SystemClock.elapsedRealtimeNanos() - t1) / 1e9
+        val det = if (pcm16k.isNotEmpty()) lid?.scores(pcm16k)?.firstOrNull() else null
         val packed = TextPack.encode(text, lang)
         val packet = Packet(PType.TEXT, 1, 1, lang = lang.ordinal, body = packed).toBytes()
         return LangResult(
@@ -70,6 +75,8 @@ class Benchmark(private val context: Context, private val stt: SttEngine, privat
             utf8Bytes = text.toByteArray().size,
             packedBytes = packed.size,
             packetBytes = packet.size + 1 + 2 + 12 + 16,   // + frame header + AES-GCM nonce and tag
+            detected = det?.let { "${it.first.code} ${"%.2f".format(it.second)}" } ?: "",
+            detectedOk = det == null || det.first == lang || (lang in setOf(Lang.HI, Lang.UR) && det.first in setOf(Lang.HI, Lang.UR)),
         )
     }
 

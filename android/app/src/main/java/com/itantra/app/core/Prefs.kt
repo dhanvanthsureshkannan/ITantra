@@ -15,6 +15,8 @@ data class Settings(
     val sosText: String = "",
     val ttsSpeed: Float = 1.0f,
     val autoPlay: Boolean = true,
+    /** Detect the spoken language for every sentence (else always use [lang]). */
+    val autoDetect: Boolean = true,
     val lastPeerName: String = "",
     val lastPeerAddress: String = "",
 )
@@ -39,6 +41,7 @@ class Prefs(context: Context) {
             sosText = sp.getString("sosText", "") ?: "",
             ttsSpeed = sp.getFloat("ttsSpeed", 1.0f),
             autoPlay = sp.getBoolean("autoPlay", true),
+            autoDetect = sp.getBoolean("autoDetect", true),
             lastPeerName = sp.getString("lastPeerName", "") ?: "",
             lastPeerAddress = sp.getString("lastPeerAddress", "") ?: "",
         )
@@ -53,6 +56,7 @@ class Prefs(context: Context) {
             .putString("sosText", s.sosText)
             .putFloat("ttsSpeed", s.ttsSpeed)
             .putBoolean("autoPlay", s.autoPlay)
+            .putBoolean("autoDetect", s.autoDetect)
             .putString("lastPeerName", s.lastPeerName)
             .putString("lastPeerAddress", s.lastPeerAddress)
             .apply()

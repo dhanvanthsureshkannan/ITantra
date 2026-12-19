@@ -14,8 +14,8 @@ android {
         applicationId = "com.itantra.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             // Only 64-bit ARM phones: keeps the APK smaller (sherpa-onnx ships other ABIs too).

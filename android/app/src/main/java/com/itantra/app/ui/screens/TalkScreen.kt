@@ -19,12 +19,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -106,6 +108,8 @@ fun TalkScreen(app: ITantraApp, onSettings: () -> Unit) {
     val peerTalking by s.peerTalking.collectAsState()
     val sosOn by s.sosBroadcasting.collectAsState()
     val sttLang by app.stt.readyLang.collectAsState()
+    val detected by app.lid.current.collectAsState()
+    val speakLang = if (settings.autoDetect) detected ?: settings.lang else settings.lang
 
     val peer = when (val c = conn) { is Conn.Connected -> c.peer; is Conn.Reconnecting -> c.peer; else -> null } ?: return
     val reconnecting = conn is Conn.Reconnecting
@@ -134,22 +138,25 @@ fun TalkScreen(app: ITantraApp, onSettings: () -> Unit) {
                 leftIcon = { Icon(Icons.Filled.SettingsVoice, null, tint = C.Text, modifier = Modifier.size(18.dp)) },
                 rightIcon = { Icon(Icons.Filled.Phone, null, tint = C.Text, modifier = Modifier.size(18.dp)) },
             )
-            VSpace(14.dp)
+            VSpace(8.dp)
 
             // ---- participants: You + the other person
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                Participant(settings.name, "You · ${settings.lang.native}",
+                Participant(settings.name, "You · ${speakLang.native}",
                     speaking = (mode == Mode.WALKIE && floor == Floor.ME) || (mode == Mode.DUPLEX && micActive && level > 0.15f))
                 Participant(peer.name, peer.lang.native, speaking = peerTalking || speakingId != null, online = !reconnecting)
             }
-            VSpace(6.dp)
+            VSpace(4.dp)
 
-            // ---- centre: push-to-talk or the phone-call view
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            // ---- centre: push-to-talk (as big as the screen allows) or the phone-call view
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                val big = minOf(maxWidth * 0.92f, maxHeight).coerceIn(200.dp, 360.dp)
                 if (mode == Mode.WALKIE) {
                     PushToTalk(
+                        diameter = big,
                         floor = floor, peerName = peer.name, level = level, processing = processing > 0,
-                        lang = settings.lang, enabled = !reconnecting && sttLang != null,
+                        hint = if (settings.autoDetect) "Hold and speak in any language" else "Hold and speak in ${settings.lang.native}",
+                        enabled = !reconnecting && sttLang != null,
                         onDown = { s.pttDown() }, onUp = { s.pttUp() },
                     )
                 } else {
@@ -157,35 +164,28 @@ fun TalkScreen(app: ITantraApp, onSettings: () -> Unit) {
                         peerSpeaking = speakingId != null, onMute = { s.setMuted(!muted) }, onEnd = { s.requestMode(Mode.WALKIE) })
                 }
             }
-            LanguageChip(settings.lang) { app.changeLanguage(it) }
+            LanguageChip(settings.autoDetect, speakLang,
+                onAuto = { app.setAutoDetect(true) },
+                onPick = { app.prefs.update { p -> p.copy(autoDetect = false) }; app.changeLanguage(it) })
             VSpace(8.dp)
 
             // ---- temporary captions (voice first: they fade a few seconds after they are spoken)
-            LazyColumn(Modifier.fillMaxWidth().height(176.dp), verticalArrangement = Arrangement.spacedBy(8.dp), reverseLayout = true) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 132.dp), verticalArrangement = Arrangement.spacedBy(8.dp), reverseLayout = true) {
                 items(captions.reversed(), key = { it.id }) { c ->
                     CaptionRow(c, playing = speakingId == c.id, onReplay = { s.replay(c) })
                 }
             }
         }
-        // ---- bottom bar
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Check, null, tint = C.Green, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (reconnecting) "Reconnecting" else "Connected", color = C.Green, fontWeight = FontWeight.SemiBold)
-                }
-                Text("with ${peer.name}", color = C.Text2, fontSize = 13.sp)
-            }
-            SosHoldButton(subtitle = if (sosOn) "Broadcasting" else "Hold 2 s", active = sosOn, modifier = Modifier.width(200.dp)) { s.sendSos() }
-        }
+        // ---- bottom: SOS across the full width (the status pill at the top already says who you are connected to)
+        SosHoldButton(subtitle = if (sosOn) "Broadcasting to nearby phones" else "Hold 2 s · max-volume alert",
+            active = sosOn, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { s.sendSos() }
     }
 }
 
 @Composable
 private fun Participant(name: String, sub: String, speaking: Boolean, online: Boolean = true) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(140.dp)) {
-        Avatar(name, 64.dp, ring = if (speaking) C.Green else C.Border, onlineDot = online)
+        Avatar(name, 52.dp, ring = if (speaking) C.Green else C.Border, onlineDot = online)
         VSpace(6.dp)
         Text(name, color = C.Text, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Text(sub, color = C.Text2, fontSize = 12.sp, maxLines = 1)
@@ -200,65 +200,65 @@ private fun Participant(name: String, sub: String, speaking: Boolean, online: Bo
 
 @Composable
 private fun PushToTalk(
-    floor: Floor, peerName: String, level: Float, processing: Boolean, lang: Lang, enabled: Boolean,
+    diameter: androidx.compose.ui.unit.Dp,
+    floor: Floor, peerName: String, level: Float, processing: Boolean, hint: String, enabled: Boolean,
     onDown: () -> Unit, onUp: () -> Unit,
 ) {
     val talking = floor == Floor.ME
     val locked = floor == Floor.PEER
     val glow = rememberInfiniteTransition(label = "glow")
-    val breathe by glow.animateFloat(0.92f, 1.05f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "b")
+    val breathe by glow.animateFloat(0.95f, 1.03f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "b")
     val wave by glow.animateFloat(0f, 6.283f, infiniteRepeatable(tween(1200)), label = "w")
-    val ring by animateFloatAsState(if (talking) 1f + level * 0.25f else 1f, label = "ring")
+    val ring by animateFloatAsState(if (talking) 1f + level * 0.08f else 1f, label = "ring")
+    val k = diameter.value / 300f     // text and icon scale with the button
 
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Waveform(talking, level, wave, Modifier.weight(1f))
-        Box(
-            Modifier.size(220.dp).pointerInput(enabled, locked) {
-                awaitEachGesture {
-                    awaitFirstDown()
-                    if (enabled) onDown()
-                    waitForUpOrCancellation()
-                    if (enabled) onUp()
-                }
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            val ringColor = if (locked || !enabled) C.Disabled else C.Cyan
-            Canvas(Modifier.size(220.dp).scale(if (talking) ring else breathe)) {
-                val r = size.minDimension / 2f
-                drawCircle(Brush.radialGradient(listOf(ringColor.copy(alpha = 0.35f), Color.Transparent), radius = r), r)
-                drawCircle(ringColor.copy(alpha = 0.35f), r * 0.92f, style = Stroke(2f))
-                drawCircle(ringColor.copy(alpha = 0.6f), r * 0.82f, style = Stroke(3f))
-                drawCircle(
-                    if (locked || !enabled) Brush.linearGradient(listOf(C.Disabled, C.Disabled))
-                    else Brush.linearGradient(listOf(C.Cyan, C.Mint), Offset.Zero, Offset(size.width, size.height)),
-                    r * 0.74f, style = Stroke(7.dp.toPx(), cap = StrokeCap.Round),
-                )
-                drawCircle(C.BgDeep, r * 0.70f)
+    Box(
+        Modifier.size(diameter).clip(CircleShape).pointerInput(enabled, locked) {
+            awaitEachGesture {
+                awaitFirstDown()
+                if (enabled) onDown()
+                waitForUpOrCancellation()
+                if (enabled) onUp()
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(150.dp)) {
-                Icon(if (locked) Icons.Filled.MicOff else Icons.Filled.Mic, null,
-                    tint = if (locked || !enabled) C.Text2 else C.Cyan, modifier = Modifier.size(52.dp))
-                val (title, sub) = when {
-                    !enabled -> "LOADING" to "Preparing speech model…"
-                    locked -> "$peerName is" to "speaking…"
-                    talking -> "LIVE" to "Sending as you speak…"
-                    floor == Floor.REQUESTING -> "WAIT" to "Asking for the turn…"
-                    processing -> "SENDING" to "Finishing your last sentence…"
-                    else -> "PUSH TO TALK" to "Hold and speak in ${lang.native}"
-                }
-                Text(title, color = C.Text, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, textAlign = TextAlign.Center, maxLines = 1)
-                Text(sub, color = C.Text2, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
-            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        val ringColor = if (locked || !enabled) C.Disabled else C.Cyan
+        Canvas(Modifier.size(diameter).scale(if (talking) ring else breathe)) {
+            val r = this.size.minDimension / 2f
+            drawCircle(Brush.radialGradient(listOf(ringColor.copy(alpha = 0.35f), Color.Transparent), radius = r), r)
+            drawCircle(ringColor.copy(alpha = 0.35f), r * 0.95f, style = Stroke(2f))
+            drawCircle(ringColor.copy(alpha = 0.6f), r * 0.88f, style = Stroke(3f))
+            drawCircle(
+                if (locked || !enabled) Brush.linearGradient(listOf(C.Disabled, C.Disabled))
+                else Brush.linearGradient(listOf(C.Cyan, C.Mint), Offset.Zero, Offset(this.size.width, this.size.height)),
+                r * 0.80f, style = Stroke(9.dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawCircle(C.BgDeep, r * 0.76f)
         }
-        Waveform(talking, level, wave + 1.3f, Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(diameter * 0.66f)) {
+            Icon(if (locked) Icons.Filled.MicOff else Icons.Filled.Mic, null,
+                tint = if (locked || !enabled) C.Text2 else C.Cyan, modifier = Modifier.size((76 * k).dp))
+            val (title, sub) = when {
+                !enabled -> "LOADING" to "Preparing speech model…"
+                locked -> "$peerName is" to "speaking…"
+                talking -> "LIVE" to "Sending as you speak…"
+                floor == Floor.REQUESTING -> "WAIT" to "Asking for the turn…"
+                processing -> "SENDING" to "Finishing your last sentence…"
+                else -> "PUSH TO TALK" to hint
+            }
+            Text(title, color = C.Text, fontWeight = FontWeight.ExtraBold, fontSize = (24 * k).sp, textAlign = TextAlign.Center, maxLines = 1)
+            Text(sub, color = C.Text2, fontSize = (14 * k).sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = (18 * k).sp)
+            Spacer(Modifier.height((8 * k).dp))
+            Waveform(talking, level, wave, Modifier.width(diameter * 0.42f).height((34 * k).dp))
+        }
     }
 }
 
 @Composable
 private fun Waveform(active: Boolean, level: Float, phase: Float, modifier: Modifier) {
-    Canvas(modifier.height(80.dp)) {
-        val n = 7
+    Canvas(modifier) {
+        val n = 9
         val w = size.width / (n * 2f)
         for (i in 0 until n) {
             val amp = if (active) (0.25f + level * 0.75f) * (0.4f + 0.6f * abs(sin(phase + i * 0.9f))) else 0.12f
@@ -307,15 +307,16 @@ private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 }
 
 @Composable
-private fun LanguageChip(lang: Lang, onPick: (Lang) -> Unit) {
+private fun LanguageChip(auto: Boolean, lang: Lang, onAuto: () -> Unit, onPick: (Lang) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Pill(Modifier.clickable { open = true }, border = C.Cyan.copy(alpha = 0.4f)) {
-            Text("I speak: ${lang.native} ▾", color = C.Text, fontWeight = FontWeight.SemiBold)
+            Text(if (auto) "Auto-detect · ${lang.native} ▾" else "I speak: ${lang.native} ▾", color = C.Text, fontWeight = FontWeight.SemiBold)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text((if (auto) "✓ " else "") + "Auto-detect (speak any language)") }, onClick = { open = false; onAuto() })
             Lang.entries.forEach { l ->
-                DropdownMenuItem(text = { Text("${l.native}  ·  ${l.english}") }, onClick = { open = false; onPick(l) })
+                DropdownMenuItem(text = { Text((if (!auto && l == lang) "✓ " else "") + "${l.native}  ·  ${l.english}") }, onClick = { open = false; onPick(l) })
             }
         }
     }

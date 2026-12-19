@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
 fun BenchmarkScreen(app: ITantraApp, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val bench = remember { Benchmark(app, app.stt, app.tts) }
+    val bench = remember { Benchmark(app, app.stt, app.tts, app.lid) }
     val settings by app.prefs.settings.collectAsState()
     var status by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
@@ -94,10 +94,10 @@ fun BenchmarkScreen(app: ITantraApp, onBack: () -> Unit) {
             appendLine("APK size: ${"%.1f".format(it.apkMb)} MB | Peak RAM (PSS): ${"%.0f".format(it.peakPssMb)} MB | " +
                 "Idle CPU: ${it.idleCpuPct?.let { v -> "%.2f".format(v) } ?: "n/a"}% of ${it.cores} cores")
         }
-        appendLine("lang | TTS RTF | STT RTF | round-trip CER | round-trip WER | UTF-8 B | packed B | on-air B")
+        appendLine("lang | TTS RTF | STT RTF | round-trip CER | round-trip WER | UTF-8 B | packed B | on-air B | detected")
         results.forEach { r ->
             appendLine("${r.lang.code} | ${"%.3f".format(r.ttsRtf)} | ${"%.3f".format(r.sttRtf)} | ${"%.1f".format(r.roundTripCer * 100)}% | " +
-                "${"%.1f".format(r.roundTripWer * 100)}% | ${r.utf8Bytes} | ${r.packedBytes} | ${r.packetBytes}")
+                "${"%.1f".format(r.roundTripWer * 100)}% | ${r.utf8Bytes} | ${r.packedBytes} | ${r.packetBytes} | ${r.detected}")
         }
         readResult?.let { appendLine("Read-aloud WER (${settings.lang.code}): ${"%.1f".format(it.second * 100)}% — heard: ${it.first}") }
     }
@@ -111,7 +111,7 @@ fun BenchmarkScreen(app: ITantraApp, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { run(listOf(settings.lang)) }, enabled = !running,
                     colors = ButtonDefaults.buttonColors(containerColor = C.Cyan, contentColor = C.BgDeep)) { Text("My language") }
-                OutlinedButton(onClick = { run(Lang.entries) }, enabled = !running) { Text("All 10 languages", color = C.Text) }
+                OutlinedButton(onClick = { run(Lang.entries) }, enabled = !running) { Text("All 11 languages", color = C.Text) }
             }
             if (status.isNotEmpty()) { VSpace(8.dp); Text(status, color = C.Amber) }
             VSpace(12.dp)
@@ -133,6 +133,7 @@ fun BenchmarkScreen(app: ITantraApp, onBack: () -> Unit) {
                         Metric("TTS RTF", "%.3f (%.1f s audio)".format(r.ttsRtf, r.ttsAudioSec))
                         Metric("STT RTF", "%.3f".format(r.sttRtf))
                         Metric("Round-trip CER / WER", "%.1f%% / %.1f%%".format(r.roundTripCer * 100, r.roundTripWer * 100))
+                        if (r.detected.isNotEmpty()) Metric("Language detected", r.detected + if (r.detectedOk) " ✓" else " ✗")
                         Metric("Bytes: UTF-8 → packed → on air", "${r.utf8Bytes} → ${r.packedBytes} → ${r.packetBytes}")
                         Text("Heard: ${r.recognised}", color = C.Text2, fontSize = 13.sp)
                     }
@@ -156,7 +157,7 @@ fun BenchmarkScreen(app: ITantraApp, onBack: () -> Unit) {
                                     awaitFirstDown()
                                     if (!running) {
                                         recording = true; recorded.clear(); readResult = null
-                                        app.session.mic.start(gateOnPlayback = false, onSentence = { t, _ -> synchronized(recorded) { recorded.append(t).append(' ') } }) {
+                                        app.session.mic.start(duplex = false, onSentence = { t, _, _ -> synchronized(recorded) { recorded.append(t).append(' ') } }) {
                                             val heard = synchronized(recorded) { recorded.toString().trim() }
                                             readResult = heard to Metrics.wer(settings.lang.sampleText, heard)
                                         }

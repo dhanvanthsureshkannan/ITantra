@@ -1,7 +1,8 @@
 package com.itantra.app.core
 
 /**
- * The 10 supported languages. [code] is used for the STT model folder (assets/stt/<code>) and the
+ * The 11 supported languages: 10 Indian languages and English (always the last entry, so the ordinals of
+ * the others, which travel in every packet, never change). [code] is used for the STT model folder (assets/stt/<code>) and the
  * Tiny Voca voice (<code>_f). [block] is the first code point of the script's Unicode block, used to
  * pack text into one byte per character on the wire (see [TextPack]).
  */
@@ -42,7 +43,21 @@ enum class Lang(
         "ନମସ୍କାର, ଆପଣ କେମିତି ଅଛନ୍ତି? ପାଣି ବଢୁଛି, ଆମକୁ ସୁରକ୍ଷିତ ସ୍ଥାନକୁ ଯିବାକୁ ପଡିବ।"),
     ML("ml", "Malayalam", "മലയാളം", 0x0D00,
         "എനിക്ക് സഹായം വേണം. ദയവായി വേഗം വരൂ.",
-        "നമസ്കാരം, സുഖമാണോ? വെള്ളം ഉയരുന്നു, നമ്മൾ സുരക്ഷിതമായ സ്ഥലത്തേക്ക് പോകണം.");
+        "നമസ്കാരം, സുഖമാണോ? വെള്ളം ഉയരുന്നു, നമ്മൾ സുരക്ഷിതമായ സ്ഥലത്തേക്ക് പോകണം."),
+    EN("en", "English", "English", 0x0080,
+        "I need help. Please come quickly.",
+        "Hello, how are you? The water is rising, we must go to a safe place.");
+
+    val isEnglish: Boolean get() = this == EN
+
+    /**
+     * Speech-to-text model folder. Every Shruti model also understands English (and English mixed into its own
+     * language), so English has no model of its own: it uses the Hindi one.
+     */
+    val sttCode: String get() = if (this == EN) "hi" else code
+
+    /** Tiny Voca voice: one female voice per Indian language; English is read by the Hindi voice. */
+    val ttsVoice: String get() = if (this == EN) "hi" else code
 
     /**
      * The 128 code points packed into one byte each (see [TextPack]). Indic scripts: their own Unicode block.
@@ -64,5 +79,14 @@ enum class Lang(
     companion object {
         fun fromCode(code: String?): Lang? = entries.firstOrNull { it.code == code }
         fun fromIndex(i: Int): Lang? = entries.getOrNull(i)
+
+        /** The language a recognised [text] is written in: English when most letters are Latin, else [model]. */
+        fun ofText(text: String, model: Lang): Lang {
+            var latin = 0; var other = 0
+            text.codePoints().forEach { cp ->
+                if (Character.isLetter(cp)) { if (cp < 0x250) latin++ else other++ }
+            }
+            return if (latin > 0 && latin > other) EN else if (model == EN && other > 0) HI else model
+        }
     }
 }

@@ -8,6 +8,8 @@
 /ITantra_App/
 android/app/src/main/assets/stt/
 android/app/src/main/assets/vad/
+android/app/src/main/assets/lid/
+/models/lid/
 android/app/src/main/assets/tts/model.gguf
 
 # Build output

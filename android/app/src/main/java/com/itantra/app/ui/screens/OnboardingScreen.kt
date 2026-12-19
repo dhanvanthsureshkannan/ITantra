@@ -33,6 +33,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import com.itantra.app.ITantraApp
 import com.itantra.app.core.Lang
 import com.itantra.app.net.BluetoothLink
@@ -55,8 +59,9 @@ fun OnboardingScreen(app: ITantraApp) {
     val current = app.prefs.current
     var name by remember { mutableStateOf(current.name) }
     var lang by remember { mutableStateOf(current.lang) }
+    var auto by remember { mutableStateOf(current.autoDetect) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        app.prefs.update { it.copy(onboarded = true, name = name.trim(), lang = lang) }
+        app.prefs.update { it.copy(onboarded = true, name = name.trim(), lang = lang, autoDetect = auto) }
         app.changeLanguage(lang)
     }
 
@@ -79,7 +84,7 @@ fun OnboardingScreen(app: ITantraApp) {
                     focusedTextColor = C.Text, unfocusedTextColor = C.Text),
             )
             VSpace(20.dp)
-            Text("Your language", color = C.Text, fontWeight = FontWeight.SemiBold)
+            Text("Your main language", color = C.Text, fontWeight = FontWeight.SemiBold)
             VSpace(8.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Lang.entries.forEach { l ->
@@ -94,6 +99,14 @@ fun OnboardingScreen(app: ITantraApp) {
                         Text(l.english, color = C.Text2, fontSize = 12.sp)
                     }
                 }
+            }
+            VSpace(16.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Detect my language automatically", color = C.Text, fontWeight = FontWeight.SemiBold)
+                    Text("Speak any of the 11 languages; iTantra hears which one and keeps using it", color = C.Text2, fontSize = 12.sp)
+                }
+                Switch(auto, { auto = it }, colors = SwitchDefaults.colors(checkedTrackColor = C.Cyan))
             }
             VSpace(24.dp)
             Text("iTantra needs the microphone and nearby-device access (Wi-Fi Direct / Bluetooth). " +

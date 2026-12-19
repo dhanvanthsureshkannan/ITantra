@@ -106,16 +106,18 @@ Java_com_itantra_app_speech_TinyVocaNative_nativeLastError(JNIEnv* env, jclass) 
 // Returns mono float PCM at nativeSampleRate(), or null when nothing could be read.
 JNIEXPORT jfloatArray JNICALL
 Java_com_itantra_app_speech_TinyVocaNative_nativeSynthesize(JNIEnv* env, jclass, jlong handle, jstring jText,
-                                                            jstring jLang, jstring jStyle, jfloat speed, jlong seed) {
+                                                            jstring jLang, jstring jVoice, jstring jStyle, jfloat speed, jlong seed) {
     auto* e = reinterpret_cast<Engine*>(handle);
     if (!e || !e->model) { setError("TTS engine not loaded"); return nullptr; }
     std::lock_guard<std::mutex> lock(e->mutex);
 
     const std::string text = str(env, jText), lang = str(env, jLang);
     const std::string styleName = str(env, jStyle).empty() ? "neutral" : str(env, jStyle);
-    const int voice = indexOf(e->model->voices(), lang + "_f");
+    // The front end reads the text as [lang]; [voice] picks the speaker (English uses an Indian voice).
+    const std::string voiceLang = str(env, jVoice).empty() ? lang : str(env, jVoice);
+    const int voice = indexOf(e->model->voices(), voiceLang + "_f");
     const int style = std::max(0, indexOf(e->model->styles(), styleName));
-    if (voice < 0) { setError("no voice for language " + lang); return nullptr; }
+    if (voice < 0) { setError("no voice for language " + voiceLang); return nullptr; }
     if (!M22Frontend::has_language(lang)) { setError("front end has no language " + lang); return nullptr; }
 
     const int limit = e->model->max_tokens() - 12;

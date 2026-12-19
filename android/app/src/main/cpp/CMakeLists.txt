@@ -82,7 +82,9 @@ target_include_directories(m22_frontend PUBLIC ${TV})
 target_compile_options(m22_frontend PRIVATE -O2)
 
 # ---------------------------------------------------------------- JNI bridge
-add_library(tinyvoca_jni SHARED tinyvoca_jni.cpp)
+add_library(tinyvoca_jni SHARED tinyvoca_jni.cpp lid_jni.cpp)
+# ONNX Runtime C API header (MIT, v1.28.2): the library itself comes from the sherpa-onnx AAR and is dlopen()ed.
+target_include_directories(tinyvoca_jni PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/ort)
 target_link_libraries(tinyvoca_jni PRIVATE tts_engine m22_frontend ggml ${CMAKE_DL_LIBS} log android)
 # OpenMP (used by ggml and the synthesizer) linked statically: Android ships no libomp.so.
 target_link_options(tinyvoca_jni PRIVATE -fopenmp -static-openmp)

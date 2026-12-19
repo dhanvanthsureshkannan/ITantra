@@ -30,8 +30,12 @@ private val ITEMS = listOf(
         "copyright Muhammed Nazeem). Trained on the AI4Bharat Rasa dataset (CC BY 4.0): Srinivasa Varadhan et al., " +
         "\"Rasa: Building Expressive Speech Synthesis Systems for Indian Languages in Low-resource Settings\", Interspeech 2024. " +
         "Marathi rules ported from Epitran (MIT).",
+    "indic-spoken-lid-small language detection (AltSlate Labs)" to "Apache License 2.0. " +
+        "https://huggingface.co/altslate/indic-spoken-lid-small. Built on the openai/whisper-base encoder (MIT, (c) OpenAI). " +
+        "Training data: AI4Bharat IndicVoices (CC BY 4.0), LibriSpeech (CC BY 4.0, Panayotov et al.), MUSAN (CC BY 4.0, " +
+        "Snyder, Chen and Povey).",
     "eSpeak NG 1.52.0" to "GNU General Public License v3.0. Used to turn text into phonemes for Bengali, Tamil, Telugu, " +
-        "Kannada, Malayalam, Odia and Urdu. Source: https://github.com/espeak-ng/espeak-ng",
+        "Kannada, Malayalam, Odia, Urdu and English. Source: https://github.com/espeak-ng/espeak-ng",
     "ggml v0.29.0" to "MIT License. https://github.com/ggml-org/ggml",
     "sherpa-onnx" to "Apache License 2.0. https://github.com/k2-fsa/sherpa-onnx",
     "ONNX Runtime" to "MIT License. https://github.com/microsoft/onnxruntime",

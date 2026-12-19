@@ -18,6 +18,9 @@ done
 # Text-to-speech: Tiny Voca Indic 30M q8 (CC BY 4.0)
 get "$HF/RL10x/tiny-voca-indic-30m/resolve/main/models/tts_indic_30m_q8_0.gguf" "$A/tts/model.gguf"
 
+# Spoken language identification: altslate/indic-spoken-lid-small int8 (Apache-2.0)
+get "$HF/altslate/indic-spoken-lid-small/resolve/main/model-int8.onnx" "$A/lid/model-int8.onnx"
+
 # Voice activity detection: Silero VAD (MIT)
 get https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx "$A/vad/silero_vad.onnx"
 

@@ -71,7 +71,15 @@ fun SettingsScreen(app: ITantraApp, onBack: () -> Unit, onOpen: (Page) -> Unit) 
             OutlinedTextField(name, { name = it.take(24); app.prefs.update { p -> p.copy(name = name.trim()) }; app.session.publishRecord() },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), colors = fieldColors)
             VSpace(16.dp)
-            Text("Your language", color = C.Text2)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Detect my language automatically", color = C.Text)
+                    Text("Speak any of the 11 languages", color = C.Text2, fontSize = 12.sp)
+                }
+                Switch(s.autoDetect, { v -> app.setAutoDetect(v) }, colors = SwitchDefaults.colors(checkedTrackColor = C.Cyan))
+            }
+            VSpace(8.dp)
+            Text(if (s.autoDetect) "Your main language (used first, and for Hindi / Urdu)" else "Your language", color = C.Text2)
             Row(Modifier.fillMaxWidth().clickable { langOpen = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${s.lang.native} · ${s.lang.english}", color = C.Text, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.Text2)

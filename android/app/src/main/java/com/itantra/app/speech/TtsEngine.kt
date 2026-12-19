@@ -82,7 +82,7 @@ class TtsEngine(private val context: Context, private val scope: CoroutineScope)
     /** Synthesises without playing (for the benchmark). Returns PCM at [sampleRate()] or null. */
     fun synthesize(text: String, lang: Lang, speed: Float = 1f): FloatArray? {
         if (handle == 0L) return null
-        return TinyVocaNative.nativeSynthesize(handle, prepare(text, lang), lang.code, "neutral", speed, 0L)
+        return TinyVocaNative.nativeSynthesize(handle, prepare(text, lang), lang.code, lang.ttsVoice, "neutral", speed, 0L)
     }
 
     fun sampleRate() = sampleRate
@@ -118,7 +118,7 @@ class TtsEngine(private val context: Context, private val scope: CoroutineScope)
 
     private suspend fun play(job: Job): Boolean {
         val pcm = withContext(Dispatchers.Default) {
-            TinyVocaNative.nativeSynthesize(handle, prepare(job.text, job.lang), job.lang.code, "neutral", job.speed, job.id)
+            TinyVocaNative.nativeSynthesize(handle, prepare(job.text, job.lang), job.lang.code, job.lang.ttsVoice, "neutral", job.speed, job.id)
         }
         if (pcm == null || pcm.isEmpty()) {
             Log.w(TAG, "nothing to say: ${TinyVocaNative.nativeLastError()}")

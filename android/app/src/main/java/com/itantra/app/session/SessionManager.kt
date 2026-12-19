@@ -15,6 +15,7 @@ import com.itantra.app.net.PType
 import com.itantra.app.net.Packet
 import com.itantra.app.net.TransportKind
 import com.itantra.app.net.WifiDirect
+import com.itantra.app.speech.LidEngine
 import com.itantra.app.speech.MicPipeline
 import com.itantra.app.speech.SttEngine
 import com.itantra.app.speech.TtsEngine
@@ -72,12 +73,14 @@ class SessionManager(
     val prefs: Prefs,
     val stt: SttEngine,
     val tts: TtsEngine,
+    val lid: LidEngine,
     private val scope: CoroutineScope,
 ) {
     val transport = MutableStateFlow(TransportKind.WIFI_DIRECT)
     val wifi = WifiDirect(context, scope, ::onLink, ::onBroadcastSos)
     val bluetooth = BluetoothLink(context, scope, ::onLink)
-    val mic = MicPipeline(stt, scope) { tts.isPlaying }
+    val mic = MicPipeline(stt, lid, scope, isSpeakerBusy = { tts.isPlaying },
+        language = { prefs.current.lang to prefs.current.autoDetect })
 
     val conn = MutableStateFlow<Conn>(Conn.Idle)
     val mode = MutableStateFlow(Mode.WALKIE)
@@ -462,13 +465,12 @@ class SessionManager(
 
     private fun startTalking() {
         tts.stopAll()
-        mic.start(gateOnPlayback = true, onSentence = { text, _ -> sendSentence(text) }) {
+        mic.start(duplex = false, onSentence = { text, lang, _ -> sendSentence(text, lang) }) {
             if (floor.value == Floor.ME) { floor.value = Floor.FREE; send(Packet(PType.FLOOR_RELEASE)) }
         }
     }
 
-    private suspend fun sendSentence(text: String) {
-        val lang = prefs.current.lang
+    private suspend fun sendSentence(text: String, lang: Lang) {
         val cap = Caption(nextCaptionId.getAndIncrement().toLong(), true, "You", lang, text, MsgStatus.SENDING)
         addCaption(cap)
         val id = newId()
@@ -515,7 +517,7 @@ class SessionManager(
 
     private fun startDuplexMic() {
         if (mode.value != Mode.DUPLEX || conn.value !is Conn.Connected) return
-        mic.start(gateOnPlayback = true, onSentence = { text, _ -> sendSentence(text) })
+        mic.start(duplex = true, onSentence = { text, lang, _ -> sendSentence(text, lang) })
     }
 
     fun setMuted(m: Boolean) {

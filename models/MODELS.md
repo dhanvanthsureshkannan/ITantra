@@ -35,3 +35,16 @@ The engine was checked against eSpeak NG **1.52.0**. The Android build must use 
 ## Known limits (from the model cards)
 - Shruti WER on its own test sets ranges from about 15% to 40% for Hindi and 33% to 62% for Tamil. On a Galaxy F62 it runs at RTF 0.25–0.48 with a peak of 300–390 MB.
 - Tiny Voca does not normalise text: numbers must be converted to words first (see `indic_text/`).
+
+## Spoken language identification (added in v1.1.0)
+- **altslate/indic-spoken-lid-small**, `model-int8.onnx` (23 MB), Apache-2.0. https://huggingface.co/altslate/indic-spoken-lid-small
+- Whisper-base encoder + attention pooling, 13 Indian languages + English (covers all 11 iTantra languages, including Odia).
+  Input: first 4 s of 16 kHz audio as Whisper log-mel (80 x 400). Output: 14 logits.
+- Runs on the ONNX Runtime already shipped by sherpa-onnx (C API via dlopen, `cpp/lid_jni.cpp`); features in Kotlin
+  (`speech/LidEngine.kt`, checked against transformers' WhisperFeatureExtractor: max diff 1e-7).
+- Known limits (from the card): Hindi and Urdu are often confused (iTantra treats them as one group and uses the
+  user's main language to choose); Indian-accented English is untested (English still works, because every Shruti
+  model also transcribes English and the message language is taken from the script of the recognised text).
+- Credits: built on openai/whisper-base (MIT); trained on AI4Bharat IndicVoices, LibriSpeech, MUSAN (CC BY 4.0).
+- Test on this repo's emulator run (TTS speech of each language): all 10 Indian languages detected correctly
+  (Hindi scored as Urdu, handled by the Hindi/Urdu group).
